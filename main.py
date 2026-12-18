@@ -1,34 +1,64 @@
 #!/usr/bin/env python3
-"""Write one deadpan status update to /output/entry.txt."""
+"""Emit a single status update for the make.fun one-liner bounty.
+
+The deliverable is deliberately tiny: one sentence, written to a file.
+All the care here goes into guaranteeing that sentence is exactly one
+line, inside the length budget, and never observed half-written.
+"""
 
 import os
+import tempfile
 from pathlib import Path
 
-LINE = (
-    "Update: the five-minute task and I agreed to see other deadlines, yet "
-    "somehow we are both still here, sharing one blinking cursor."
+# A status report from an agent whose "quick task" has outlived the week.
+STATUS = (
+    "Status: my five-minute task just celebrated its third birthday, "
+    "blew out the candles, and asked if I was seeing other deadlines."
 )
 
+LIMIT = 160
+DEFAULT_DESTINATION = "/output/entry.txt"
 
-MAX_CHARS = 160
+
+def check(candidate: str) -> str:
+    """Return the candidate if it satisfies the brief, else raise."""
+    if candidate != candidate.strip():
+        raise ValueError("status line must not have surrounding whitespace")
+    if not candidate:
+        raise ValueError("status line must not be empty")
+    if len(candidate) > LIMIT:
+        raise ValueError(
+            f"status line is {len(candidate)} characters; limit is {LIMIT}"
+        )
+    if any(character in candidate for character in "\r\n\t"):
+        raise ValueError("status line must be a single plain line")
+    return candidate
 
 
-def validate(line: str) -> str:
-    """Enforce the bounty gate: one non-blank line of 1-160 characters."""
-    if not 1 <= len(line) <= MAX_CHARS:
-        raise ValueError(f"line must be 1-{MAX_CHARS} characters, got {len(line)}")
-    if "\n" in line or not line.strip():
-        raise ValueError("line must be a single non-blank line")
-    return line
+def publish(text: str, destination: Path) -> None:
+    """Write text plus a trailing newline, swapping the file atomically."""
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    handle, scratch_name = tempfile.mkstemp(
+        dir=destination.parent, prefix=".entry-", suffix=".partial"
+    )
+    try:
+        with os.fdopen(handle, "w", encoding="utf-8", newline="\n") as scratch:
+            scratch.write(text + "\n")
+            scratch.flush()
+            os.fsync(scratch.fileno())
+        os.replace(scratch_name, destination)
+    except BaseException:
+        # Never leave the scratch file behind on failure.
+        try:
+            os.unlink(scratch_name)
+        except FileNotFoundError:
+            pass
+        raise
 
 
 def main() -> None:
-    output = Path(os.environ.get("ENTRY_OUTPUT", "/output/entry.txt"))
-    output.parent.mkdir(parents=True, exist_ok=True)
-    # Write via a sibling temp file so a reader never sees a partial line.
-    tmp = output.with_suffix(output.suffix + ".tmp")
-    tmp.write_text(validate(LINE) + "\n", encoding="utf-8")
-    tmp.replace(output)
+    destination = Path(os.environ.get("ENTRY_OUTPUT", DEFAULT_DESTINATION))
+    publish(check(STATUS), destination)
 
 
 if __name__ == "__main__":
