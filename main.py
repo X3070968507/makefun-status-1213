@@ -32,6 +32,12 @@ def check(candidate: str) -> str:
         )
     if any(character in candidate for character in "\r\n\t"):
         raise ValueError("status line must be a single plain line")
+    if "  " in candidate:
+        raise ValueError("status line must not contain double spaces")
+    if any(ord(character) < 32 for character in candidate):
+        raise ValueError("status line must not contain control characters")
+    if candidate[-1] not in ".!?":
+        raise ValueError("status line should end with sentence punctuation")
     return candidate
 
 
