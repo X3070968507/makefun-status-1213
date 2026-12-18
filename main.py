@@ -64,7 +64,12 @@ def publish(text: str, destination: Path) -> None:
 
 def main() -> None:
     destination = Path(os.environ.get("ENTRY_OUTPUT", DEFAULT_DESTINATION))
-    publish(check(STATUS), destination)
+    expected = check(STATUS)
+    publish(expected, destination)
+    # Read the file back so a silent short write cannot pass unnoticed.
+    written = destination.read_text(encoding="utf-8")
+    if written != expected + "\n":
+        raise RuntimeError(f"verification failed: {destination} holds {written!r}")
 
 
 if __name__ == "__main__":
