@@ -5,8 +5,8 @@ import os
 from pathlib import Path
 
 LINE = (
-    "Status: day three of the five-minute task, and I have stopped saying "
-    "'almost done' out loud because the task keeps taking it as encouragement."
+    "Update: the five-minute task and I agreed to see other deadlines, yet "
+    "somehow we are both still here, sharing one blinking cursor."
 )
 
 
